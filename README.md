@@ -167,6 +167,44 @@ The first real milestone is end-to-end: phone locked → "Hey MJ" → voice veri
 
 ---
 
+## Safety policy (decided before building; binding on later phases)
+
+`AccessibilityService` is the most powerful permission on Android — it can read every
+screen and act on the user's behalf, which is exactly how Android banking trojans operate.
+MJ requires it for app automation, so the following limits are **design constraints, not
+preferences**, and must be enforced in code rather than in prompts.
+
+### 1. Financial apps are hard-blocked
+
+The accessibility layer refuses to read from or act on any banking, UPI, wallet or payment
+app, and on any screen presenting a password or verification-code field.
+
+- Enforcement lives **inside the accessibility layer**, beneath the command router and the
+  planner. No structured command, no LLM output, and no user phrasing can route around it.
+- It is a denylist check on the foreground package plus a field-type check on the node
+  tree — not a prompt instruction, because prompt instructions are not a security boundary.
+- Practical note: many Indian banking and UPI apps already detect active accessibility
+  services and refuse to run, so this costs almost nothing in real capability.
+
+### 2. OTP and verification notifications require explicit consent
+
+MJ never reads out, stores, or sends a verification code without the user confirming it in
+the moment. When a notification is classified as an OTP or financial message, MJ asks what
+it is for and waits for an explicit yes before doing anything with it.
+
+Known limitation, accepted deliberately: classifying a notification requires having read it,
+so the code is transiently in memory. The consent gate governs *use*, not ingestion. It
+never reaches storage, logs or any model without confirmation. Tightening this to "never
+subscribe to those notifications at all" remains an option.
+
+### 3. Screen content and the LLM
+
+Raw screen text, notification bodies and message contents are not sent to a cloud model by
+default. The planner receives structured state and a capability list. Revisit only as an
+explicit, separate decision.
+
+---
+
 ## Scope boundaries
 
 MJ will not implement lock-screen bypasses, FRP bypasses, hidden-API automation to evade
